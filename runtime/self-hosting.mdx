@@ -88,6 +88,10 @@ operation evidence, analysis and fix worker require a matching platform
 deployment. Missing readers/storage are unavailable, not healthy empty data.
 Follow [Operation logging](/runtime/operation-logging) for setup and verification.
 
+## Upgrade for behaviour steps
+
+Browser SDK 1.12.0 sends behaviour steps, and ingester **1.22.0+** stores them ([compatibility table](/runtime/compatibility)). Upgrade the ingester first. It applies the migration `0025-behavior-steps` when it starts. An older ingester counts each step as a usage event and stores no step, and counts sessions and goals from Autter's own browsers as real ones. Steps are kept for 30 days. See [How people use your app](/runtime/how-people-use-your-app).
+
 ## Configuring keys
 
 Configure ingest keys via the `AUTTER_INGEST_KEYS` environment variable (or point `AUTTER_KEY_VALIDATOR_URL` at your own key service). See [Environment variables](/runtime/environment-variables) for the full reference, including how to generate a key and how server keys differ from client keys.

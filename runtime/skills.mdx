@@ -120,6 +120,14 @@ Two more skills help after setup:
 | [`autter-runtime-logs`](https://github.com/Autter-dev/autter-skills/tree/main/autter-runtime-logs) | *"Why did that request fail?"* while you run the app locally | Reads the local request and operation records to explain failed or slow requests |
 | [`autter-runtime-errors`](https://github.com/Autter-dev/autter-skills/tree/main/autter-runtime-errors) | *"Audit our error handling for Autter Runtime and propose error codes."* | Reports uncovered routes and jobs and swallowed errors, and proposes an error catalog. It edits code only after you approve |
 
+## Set up real-users features
+
+After the Runtime setup, ask your agent:
+
+> Use the Autter skills to set up the real-users features for this project.
+
+The agent runs [`autter-real-users-setup`](/runtime/real-users-agent-setup). It checks the browser SDK, names three to five goals with `trackGoal`, wires consent to your cookie banner, and tells you how to store the walk's test account and which walk settings to change. It never commits a secret and never signs up on your production site.
+
 ## Set up operation logging
 
 After installing the updated skills, ask your agent:

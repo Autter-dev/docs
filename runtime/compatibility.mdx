@@ -61,6 +61,7 @@ npx @autter/runtime-node doctor
 | Per-route p95 and p99 latency in the 1-minute rollups (`route_percentiles`) | 1.11.0+ | – | – | – | – |  | `0022-route-latency-1m` |
 | Server bundles symbolicated, with source context lines (`server_source_maps`) | 1.11.0+ | 1.9.0+ | 1.9.0+ | – | 1.4.0+ | `/v1/sourcemaps` |  |
 | Wrapped errors grouped with their root cause (cause-v1) (`cause_fingerprint`) | 1.11.0+ | 1.9.0+ | 1.9.0+ | – | 1.4.0+ |  |  |
+| Behaviour steps: how users move through the app (route templates, last control, time and controls as ranges) (`browser-behavior`) | 1.22.0+ | – | 1.13.0+ | 1.12.0+ | – |  | `0025-behavior-steps` |
 
 ## Notes
 
@@ -69,5 +70,6 @@ npx @autter/runtime-node doctor
 - Ingesters older than 1.8.0 reject a whole browser batch with a 400 when it
   contains an event type they don't know, errors included. Upgrade the
   ingester before the browser SDK.
+- `browser-behavior`: behaviour steps travel as a `track_event` named `autter:step`, so every relay and ingester accepts them. An ingester before 1.22.0 counts each step as a usage event and stores no step, so upgrade the ingester before `runtime-browser` 1.12.0. The same ingester stores sessions and goals from Autter's own browsers (WebDriver, `AutterWalk/`, `AutterSyntheticCheck/`) as real ones. `runtime-node` 1.20.0 is the first relay that forwards the test-browser mark on the payload. See [How people use your app](/runtime/how-people-use-your-app).
 - The SDKs warn once at runtime when a feature you use needs a newer
   ingester, naming both versions and the fix.

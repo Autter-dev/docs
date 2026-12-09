@@ -1,0 +1,206 @@
+---
+title: "How people use your app"
+description: "The browser SDK sends one behaviour step per page change, with nothing anyone typed. Autter uses the steps to show real journeys, devices and visitor groups."
+---
+
+The browser SDK sends a behaviour step each time someone moves from one page of your app to another. Autter adds the steps up each day. The product walk then uses them to try your pull requests the way your real visitors use your app.
+
+Steps are on by default from `@autter/runtime-browser` 1.12.0. You need no new code to send them. This page covers what a step holds, how to hold steps until a visitor consents, and what Autter does with them.
+
+<Info>
+  Steps need `@autter/runtime-browser` 1.12.0 or later and ingester 1.22.0 or later. On Autter cloud the ingester is already current. See [Version compatibility](/runtime/compatibility).
+</Info>
+
+## What a step holds
+
+The SDK sends a step on every route change (`history.pushState`, `replaceState`, back and forward). It sends one more when the page is hidden or closed. A step is a `track_event` named `autter:step`. Its context holds these keys:
+
+| Key | Value |
+| --- | --- |
+| `from` | The page the person left, as a route template such as `/orders/:id`. Empty on the first step of a page load. |
+| `to` | The page the person reached. Empty on the step sent when the page is hidden or closed. |
+| `control` | The last control used on the page left, such as `click:save-settings`. Empty when there was none. |
+| `dwell` | Time on the page left, as a range: `<1s`, `1-3s`, `3-10s`, `10-30s`, `30-120s` or `>120s`. Time the page spends hidden does not count. |
+| `actions` | Controls used on the page left, as a range: `0`, `1`, `2-3`, `4-7` or `8+`. |
+| `viewport` | `phone` (under 600 px wide), `tablet` (under 1024), `laptop` (under 1440) or `desktop`. |
+| `n` | The step's number in the tab's session. It carries across page loads. |
+
+`control` and `actions` need `captureActions`, which is on by default.
+
+### What a step never holds
+
+A step never holds text, input values, query strings, hashes, ids, the user's identity or the user agent.
+
+The SDK cuts the query string and the hash from every route. It turns numbers, UUIDs, long hex strings and any segment with `@`, `%`, `=`, `+` or `~` into `:id`. The ingester applies the same rules again before it stores a step, so an older or modified SDK cannot store a raw id, email address or token.
+
+## The three SDK options
+
+```ts
+import { initAutterBrowser } from "@autter/runtime-browser";
+
+initAutterBrowser({
+  endpoint: "/api/autter-runtime",
+  service: "web-app",
+  captureBehavior: true,     // default: send steps
+  behaviorSampleRate: 1,     // default: every session. 0 to 1
+  consent: "granted",        // default. "required" holds usage events until consent
+});
+```
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `captureBehavior` | `true` | Set `false` to send no steps. |
+| `behaviorSampleRate` | `1` | The share of tab sessions that send steps, from 0 to 1. A session is either whole or absent. |
+| `consent` | `"granted"` | Set `"required"` to hold usage events until your consent banner calls `grantConsent()`. |
+
+Steps count against the usage budget of 200 events per page load, like `trackEvent`.
+
+Names that start with `autter:` are reserved. `trackEvent("autter:…")` is ignored and logs one `console.warn`.
+
+## Hold steps until a visitor consents
+
+With `consent: "required"`, the SDK holds usage events in memory until your consent banner calls `grantConsent()`. Usage events are `trackEvent`, `trackGoal`, behaviour steps and the session start.
+
+- `grantConsent()` sends the held events. Later events are sent as they happen. A grant lasts for the tab's session.
+- `revokeConsent()` drops the usage events that are not sent yet. It collects no more on this page.
+- A page that unloads before consent sends none of the held events.
+- Errors, failed requests and timings are sent at once, with or without consent.
+
+The SDK shows no banner. You connect the functions to the banner you already have.
+
+<Tabs>
+  <Tab title="Next.js">
+    Import `grantConsent` and `revokeConsent` from `@autter/runtime-next/client`. This needs `@autter/runtime-next` 1.13.0, which requires `@autter/runtime-browser` 1.12.0.
+
+    {/* TODO: runtime-next 1.13.0 is in the Runtime 1.25.1 changelog but not published at the time of writing. Confirm it is on npm before this page ships. */}
+
+    Start the tracker with `consent: "required"` in the component that calls `initAutterBrowser`:
+
+    ```tsx
+    // components/autter-tracker.tsx
+    "use client";
+    import { initAutterBrowser } from "@autter/runtime-next/client";
+
+    initAutterBrowser({
+      endpoint: "/api/autter-runtime",
+      service: "web-app",
+      consent: "required",
+    });
+
+    export function AutterTracker() {
+      return null;
+    }
+    ```
+
+    Then call the functions from your cookie banner:
+
+    ```tsx
+    // components/cookie-banner.tsx
+    "use client";
+    import { grantConsent, revokeConsent } from "@autter/runtime-next/client";
+
+    export function CookieBanner() {
+      return (
+        <div role="dialog" aria-label="Cookies">
+          <button onClick={() => grantConsent()}>Accept</button>
+          <button onClick={() => revokeConsent()}>Decline</button>
+        </div>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Plain JavaScript">
+    ```ts
+    import { initAutterBrowser, grantConsent, revokeConsent } from "@autter/runtime-browser";
+
+    initAutterBrowser({
+      endpoint: "/api/autter-runtime",
+      service: "web-app",
+      consent: "required",
+    });
+
+    banner.onAccept = grantConsent;
+    banner.onDecline = revokeConsent;
+    ```
+  </Tab>
+</Tabs>
+
+If your visitors have already agreed before the page loads, for example with a stored choice, call `grantConsent()` when the banner reads that choice.
+
+## Autter's own browsers are left out
+
+Autter's product walk and its synthetic checks open your app in a browser. Those visits would add fake sessions and goals, so Autter leaves them out.
+
+A browser is a test browser when:
+
+- it is driven by WebDriver (`navigator.webdriver` is true), or
+- its user agent contains `AutterWalk/1.0` (the product walk) or `AutterSyntheticCheck/1.0` (journey checks and the walk's comparison with production).
+
+From a test browser, Autter stores no session, no usage event, no goal and no step. It still stores errors, failed requests and timings, tagged `autter.synthetic: true`.
+
+To recognise these visits in your own logs or in another analytics tool, filter on the two user agent tokens or on `navigator.webdriver`. The SDK also marks each payload with `synthetic: true`.
+
+## Upgrade order
+
+On Autter cloud, install `@autter/runtime-browser` 1.12.0 and deploy.
+
+If you run your own ingester, upgrade it to 1.22.0 first, then the browser SDK. Ingester 1.22.0 applies its new migration when it starts. An older ingester counts each step as a usage event on the route `event:autter:step` and stores no step. It also counts test-browser sessions and goals as real ones.
+
+If you use the Node relay, `@autter/runtime-node` 1.20.0 forwards the test-browser mark. An older relay drops the payload mark. It still forwards the mark on each event, so test browsers are left out either way.
+
+## What Autter computes
+
+Autter keeps steps for 30 days. After each UTC day ends, it adds that day up for each repository, service and environment:
+
+- **Pages:** sessions, views, entries, exits, time on the page and controls used, per route template and device.
+- **Moves:** sessions per move from one page to another, with the control used most often.
+- **Real journeys:** the paths sessions take, in order, up to 60 pages. For each path, how many sessions reached the last page and how many stopped earlier.
+- **Device shares:** how sessions split across phones, tablets, laptops and desktops.
+- **Behaviour segments:** from the last 14 days, a few kinds of visitors. They differ by where they start, their screen, how long they stay on a page and how far they go. Each gets a short name.
+
+Autter keeps these sums for 90 days.
+
+### The limits that protect people
+
+- No session id is stored in the sums.
+- A journey, move or segment seen in fewer than 5 sessions is never kept or shown.
+- A route or control that is too long, or that holds an `@` or six digits in a row, is dropped.
+
+### When there is too little data
+
+The product walk uses real journeys, device shares and segments only when there is enough data. It needs at least 100 sessions, at least 7 days of data, and steps from at least half of the started sessions. Below that, the walk behaves as it did before you sent steps.
+
+Sampling (`behaviorSampleRate`), consent and older SDK versions all lower the share of sessions that send steps.
+
+### Where you see it
+
+- The repository's **Journeys** tab lists the most common paths as [journeys labelled **From real traffic**](/features/product-walk#journeys-from-real-traffic).
+- A pull request's walk tries every goal on the [devices your visitors use](/features/product-walk#devices-from-real-traffic) and with [simulated users that stand for your real visitor groups](/features/product-walk#simulated-users-from-real-visitor-groups).
+- The [app map](/features/app-map) shows how many sessions reach each screen.
+
+To check it end to end on your own app, follow [Test the real-users features](/guides/test-real-users-features).
+
+## Turn it off
+
+- **Stop sending steps:** set `captureBehavior: false`. To send them from some visitors only, set `behaviorSampleRate`.
+- **Stop the daily sums and segments:** turn off **Learn how people use the app** on the Pipeline page, under **Execution stages → Runtime**. Owners and admins can set it for the organization or for one repository. It is on by default. Sums that Autter already kept are deleted after 90 days.
+
+## Limits
+
+- **Hash-only routers.** A router that keeps the path fixed and changes only the hash (`/#/orders`) changes no path. The SDK then sends only the first and the last step of a page load, so Autter sees no moves between pages.
+- **Stricter route templates.** From `@autter/runtime-browser` 1.12.0, route templates cut a query string or hash and turn more segments into `:id`. Before, `/users/jane@example.com` kept its email address. A silent-failure issue on such a route gets a new fingerprint, so it opens once more as a new issue.
+
+<CardGroup cols={2}>
+  <Card title="Product walk" icon="route" href="/features/product-walk">
+    How the walk uses real journeys, devices and visitor groups.
+  </Card>
+  <Card title="Test the real-users features" icon="list-check" href="/guides/test-real-users-features">
+    A checklist to follow on your own app.
+  </Card>
+  <Card title="Set up with a coding agent" icon="robot" href="/runtime/real-users-agent-setup">
+    Have your agent wire it up and check each step.
+  </Card>
+  <Card title="Version compatibility" icon="table" href="/runtime/compatibility">
+    Minimum SDK and ingester versions.
+  </Card>
+</CardGroup>
