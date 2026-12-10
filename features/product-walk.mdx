@@ -1,0 +1,216 @@
+---
+title: "Product walk"
+description: "Autter opens your app on each pull request and tries it like your users do. Walk the preview deployment, use real traffic for journeys, devices and visitor groups, and compare with production."
+---
+
+The product walk starts your app for a pull request, sets goals, and sends simulated users to reach them. The result appears in the pull request comment, in the **Autter product walk** check, and on the pull request's **Walkthrough** tab.
+
+This page covers the parts of the walk that use your real app and your real visitors:
+
+- [walking the preview deployment first](#walk-the-preview-deployment-first)
+- [journeys from real traffic](#journeys-from-real-traffic)
+- [devices from real traffic](#devices-from-real-traffic)
+- [simulated users from real visitor groups](#simulated-users-from-real-visitor-groups)
+- [comparison with production](#comparison-with-production)
+
+The traffic features need Autter Runtime's browser SDK to send [behaviour steps](/runtime/how-people-use-your-app). Without steps, the walk runs as it always did.
+
+## Where the settings are
+
+Open **Settings → Pipeline** and find the **Product walk** group. You can set each option for the organization or override it for one repository. Owners and admins can change the options below.
+
+| Setting | Default |
+| --- | --- |
+| **Where the walk runs** | Autter's sandbox |
+| **Walk the preview when the app can't start** | On |
+| **Preview address pattern** | Empty |
+| **Device share for its own simulated users (%)** | 5 |
+| **Simulated users from real visitor groups** | On |
+| **Compare with production** | On |
+| **Compare signed-in flows with production** | Off |
+| **Production address** | Empty |
+
+**Learn how people use the app** is on the same page, under **Execution stages → Runtime**. It is on by default. It controls the daily sums that the traffic features read.
+
+## Walk the preview deployment first
+
+By default the walk installs and starts your app in Autter's sandbox. If your pull requests get a preview deployment, you can walk that instead. Nothing is installed or started.
+
+Set **Where the walk runs** to **The PR's preview deployment first**. The walk then opens the preview of the pull request's latest commit.
+
+The walk finds the preview in one of these ways:
+
+- **GitHub deployments.** Vercel, Cloudflare Pages, Render and your own workflows send them. Netlify sends them when its GitHub app is installed.
+- **Vercel and Cloudflare deploys that Autter Runtime learns of**, when the deploy has a commit and an address.
+- **The preview address pattern**, for hosts that don't tell GitHub about deployments.
+
+Autter uses only a preview of exactly the latest commit. It never uses a production deployment.
+
+### If the preview is not ready
+
+The walk looks again every 20 seconds. It stops waiting when the preview comes, when the deployment of that commit fails, or when the walk stops. A repository that has never had a preview, and sets no address pattern, does not wait.
+
+If the preview deploys after the review finished, the deployment starts the walk. Each commit is walked once. A second deploy of the same commit does not start another walk.
+
+### When the walk uses the sandbox instead
+
+The walk uses Autter's sandbox, and says why under **How we ran it** on the Walkthrough tab, when:
+
+- the repository has no preview deployments yet,
+- the preview deployment of the commit failed,
+- the preview's address is private or local, or not `https`,
+- the preview does not answer,
+- a login stands in front of the preview, such as Vercel, Netlify or Cloudflare protection, or
+- the preview address pattern is not valid.
+
+On a preview, the walk signs in only with the repository's stored test account and never signs up. It has no stand-ins for outside services, no fresh database and no comparison with the base branch.
+
+### Preview address pattern
+
+Set **Preview address pattern** only if your host does not send deployments to GitHub. Write the address with placeholders:
+
+| Placeholder | Filled in with |
+| --- | --- |
+| `{pr}` | The pull request number |
+| `{branch}` | The branch name, written the way Vercel and Netlify write it in addresses |
+| `{sha}` | The commit, 40 characters |
+| `{sha7}` | The first 7 characters of the commit |
+
+For example: `https://pr-{pr}.preview.example.com`
+
+The branch is written in lower case. Every run of other characters becomes one dash, with no dash at either end, and at most 63 characters. `Feature/Login_v2` becomes `feature-login-v2`. Vercel shortens long branch addresses with a code of its own. With such a host, use `{pr}` or `{sha7}`, or let Vercel send its deployments to GitHub.
+
+The pattern must:
+
+- start with `https://`,
+- have no port, query, fragment, user name or password,
+- keep its domain fixed: placeholders go only in the first parts of the host name and in the path, never in the last two parts, and
+- not point at a private or local host, or at an IP address.
+
+Autter checks the pattern when you save it and again before each walk. The walk waits until the address answers, then walks the site from its start. A path in the pattern is only the page Autter checks.
+
+### If the app can't start in the sandbox
+
+With the default **Where the walk runs**, the walk opens the preview only when the sandbox can't start your app. That fallback is the setting **Walk the preview when the app can't start**, on by default. It needs a successful preview deployment of the latest commit on GitHub.
+
+## Journeys from real traffic
+
+A journey is a goal that the walk reached reliably, saved with the path that worked. The repository's **Journeys** tab lists them.
+
+When the repository has enough behaviour data, the most common paths real people take become journeys labelled **From real traffic**. Each shows its share of sessions and how many people stop before the end, for example "12% of sessions · 40% stop before the end".
+
+- **No journeys from thin data.** Autter makes none when there are too few sessions, too few days, or when most sessions send no steps.
+- **At least two pages.** A path needs two different pages to be a journey.
+- **Order.** Paths that end on a page tied to a named goal come first. Then come the paths with the most sessions.
+- **Ends in goal.** Autter matches a path to a goal by name. A goal called `checkout_completed` matches a last page of `/checkout/success`. Goal events do not record the page they happen on, so this is a best guess. The tab shows **Ends in goal** next to it.
+- **Daily updates.** Each day, a path that is still common is updated, not added again. A path that stops appearing is muted. A path you pinned or edited stays as it is and shows "no longer seen".
+- **Your own journeys stay.** A journey from a pull request, a scan or one you added, that starts on the same page and touches the same files, is never changed. It gets the real share added to its row.
+- **A path is pages, not clicks.** A real path is a list of pages and the control people used to move between them. Agents follow it in words: open the first page, reach the next, and so on, then check they end on the last page. A page with an id in its address reads "any item".
+- **Pull requests.** When a pull request touches a page on the path, Autter picks the journey up for that pull request. Among journeys that match equally, the one more people take goes first.
+
+## Devices from real traffic
+
+With behaviour steps, Autter knows how your real sessions split across phones, tablets, laptops and desktops. The walk then tries each goal on the devices your visitors use.
+
+- Every goal is tried on **desktop** and on a **phone**, whatever their share.
+- A **tablet** or a **laptop** gets its own simulated user on every goal when at least a set percent of your sessions use one. The setting is **Device share for its own simulated users (%)**. It runs from 0 to 50 and is 5 by default. With 0, any share at all counts.
+- The usual mix of simulated users still runs. A device that one of them already covers gets no extra user. Nothing is taken away.
+- The tablet user has an upright 820 × 1180 window with touch, and says it is Chrome on an Android tablet.
+
+Each goal gets a result per device, and the goal's result is the worst of them. A flow that works on desktop and breaks on a phone reads **Broken on a phone; works on desktop and laptop**. It is never counted as a pass.
+
+You see the devices in three places. The walk comment has a **Devices** column. The Walkthrough tab shows a chip per device. **How we ran it** says which devices ran and why, for example "phone and desktop always; tablet has 9% of your traffic".
+
+With no traffic data, or too little (fewer than 100 sessions, fewer than 7 days, or fewer than half of the started sessions sending steps), the walk runs the usual devices and shows no device results.
+
+## Simulated users from real visitor groups
+
+With behaviour steps, Autter sorts your real sessions into groups by where people start, their screen, how long they stay on a page and how far they go. The setting **Simulated users from real visitor groups** is on by default. Turn it off to run only the usual simulated users.
+
+- Each goal's first simulated users act like your largest groups, on the device each group uses. One simulated user can stand for a device and a group at once.
+- The usual simulated users fill the rest. A goal never gets fewer simulated users than it would without this. It gets one more only when a group's device has nobody on it.
+- The comment and the Walkthrough tab say which groups tried each goal, for example "Tried by: quick phone visitors to /pricing, 34% of sessions".
+
+Only groups are used: their share, their features and their usual paths. Nothing about any one session is read or shown, and no session is listed.
+
+With no traffic data, or too little (the same limits as for devices), the usual simulated users run as before.
+
+### Gave up
+
+Each of these simulated users knows how patient its group is. When it tries several things in a row that don't move it forward, and its group would have left by then, it stops. The goal then reads **Gave up**.
+
+For example: "Gave up: quick phone visitors left before finding “Upgrade”; patient desktop visitors reached it".
+
+- **Nothing broke.** **Gave up** means a real kind of visitor would likely have left at that point. It does not mean an error happened. It is not a pass either.
+- **It never fails the check.** The check shows a line about it, nothing more.
+- **Already broken before this PR.** If the same group gives up at the same place on the code before the pull request, the goal reads **Already broken before this PR** instead.
+
+How patience is set: for each group, Autter looks at how many controls its visitors use on a page. The number of steps in a row with nothing new that three in four of them put up with becomes the limit. For a group with no control counts, the time they spend on a page sets it instead. If the goal follows a real path that many visitors drop out of, the limit is lowered by the share of visitors who finish that path. It is never lower than 2.
+
+## Comparison with production
+
+After the simulated users try your pull request's build, the walk replays the steps they took on production. It follows the recorded steps exactly, with the same flows in the same order, on the same devices. No AI model decides anything. If a flow behaves differently, the difference comes from your pull request's build.
+
+### The settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Compare with production** | On | Replays signed-out flows on production after each walk. |
+| **Compare signed-in flows with production** | Off | Also replays signed-in flows. It signs in with the repository's stored test account. It never signs up. |
+| **Production address** | Empty | Where production is, for example `https://app.example.com`. |
+
+The production address must use `https`, be a public host name, and have no port, query, password or placeholders.
+
+For signed-in flows, store the test account as `TEST_EMAIL` (or `TEST_USER`) and `TEST_PASSWORD` in the repository's **Environment variables** tab. Use a test account that is safe to read with.
+
+### Where production's address comes from
+
+The walk looks in this order and says which it used:
+
+1. The **Production address** setting.
+2. The address of the repository's [journey checks](/runtime/synthetic-checks#journey-checks).
+
+If the production address is filled in but can't be used, the comparison stops. The walk doesn't guess another address. With no address, there is no comparison.
+
+{/* TODO: the monorepo's walk settings doc also lists "the latest production deployment Autter knows of" as a third source; its ops doc says that source is always empty today. Confirm before listing it. */}
+
+### What it never does on production
+
+- It never changes data. A POST, PUT, PATCH or DELETE to your site is stopped. The exceptions are the sign-in itself, a session refresh and a GraphQL query. A flow that needs a write stops at that step and reads "not compared: this step changes data".
+- It never signs up, and never types into Google, GitHub, Microsoft, Apple or other consumer sign-in pages.
+- It never uses your pull request's or a preview's credentials. Only the repository's stored test account signs in, and only when the signed-in setting is on.
+- It never opens a private or local address.
+- It never fails the pull request because something is broken on production.
+
+The browser on production sends its normal user agent with ` AutterSyntheticCheck/1.0` added at the end, the same mark as journey checks. Phones and tablets send a phone's or tablet's user agent. Your own [behaviour data](/runtime/how-people-use-your-app#autters-own-browsers-are-left-out) leaves these visits out.
+
+### What each result line means
+
+A flow that passes on both builds says nothing. The comment, the check and the Walkthrough tab show one line per flow, only when production has something to say.
+
+| Line | What it means |
+| --- | --- |
+| **Also broken in production** | The flow fails the same way on production today. A failure the walk couldn't compare with the base commit then reads **Already broken before this PR**, with "in production" in its reason. |
+| **Works in production** | The steps that fail on your pull request's build reach the goal on production, so your pull request likely caused the failure. This only adds words. It never turns a result into **Broken by this PR** on its own. |
+| **Works here, broken in production today** | The flow works on your pull request's build but fails on production. It links to the Runtime issue when real users already hit the same error. It never fails the pull request. |
+| **Couldn't compare** | Production holds different data than the walk's sample data, or the page there differs too much to follow the steps. This is never a regression. |
+| **Not compared** | A step changes data, the flow needs a signed-in user, or the flow signs up. The line says which. |
+
+**How we ran it** on the Walkthrough tab says "Compared with production at app.example.com on desktop and phone.", or why production wasn't compared.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="App map" icon="map" href="/features/app-map">
+    See which screens users reach and the walk has not tried.
+  </Card>
+  <Card title="How people use your app" icon="users" href="/runtime/how-people-use-your-app">
+    What the browser SDK sends and what Autter computes from it.
+  </Card>
+  <Card title="Test the real-users features" icon="list-check" href="/guides/test-real-users-features">
+    Check each feature on your own app.
+  </Card>
+  <Card title="Synthetic checks" icon="heart-pulse" href="/runtime/synthetic-checks">
+    Replay a journey against production on a schedule.
+  </Card>
+</CardGroup>

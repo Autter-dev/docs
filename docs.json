@@ -125,6 +125,8 @@
             "pages": [
               "features/platform-overview",
               "features/code-review",
+              "features/product-walk",
+              "features/app-map",
               "features/codebase-scans",
               "features/track-findings-as-tasks",
               "features/wiki",
@@ -153,7 +155,8 @@
               "guides/mcp-setup",
               "guides/custom-rules",
               "guides/team-onboarding",
-              "guides/add-your-agent"
+              "guides/add-your-agent",
+              "guides/test-real-users-features"
             ]
           },
           {
@@ -177,8 +180,10 @@
             "group": "Guides",
             "pages": [
               "runtime/skills",
+              "runtime/real-users-agent-setup",
               "runtime/link-errors-to-code",
               "runtime/investigate-issues",
+              "runtime/how-people-use-your-app",
               "runtime/operation-logging",
               "runtime/endpoint-regressions",
               "runtime/integrations",

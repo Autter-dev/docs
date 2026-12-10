@@ -9,6 +9,41 @@ Follow the features and improvements shipped across Autter. The newest release a
 
 {/* Generated from the website repo's src/lib/changelog.ts, the source of truth behind autter.dev/changelog. Update that file first, then regenerate this page so the two never drift. */}
 
+{/* TODO: This page is generated from the website repo's src/lib/changelog.ts. Add this entry there too, so the next regeneration keeps it. */}
+
+<Update
+  label="2026-12-10"
+  description="The product walk now uses how your real visitors use your app"
+  tags={["New feature"]}
+  rss={{
+    title: "The product walk now uses how your real visitors use your app",
+    description: "Runtime 1.25.0 sends behaviour steps from the browser. The product walk uses them to try each goal on the devices your visitors use, with simulated users that give up where real visitors do, and to compare a pull request with production."
+  }}
+>
+  ## The product walk now uses how your real visitors use your app
+
+  Autter Runtime's browser SDK now sends one behaviour step per page change, with nothing anyone typed. The product walk uses the steps to try your pull requests the way your visitors use your app.
+
+  ### Runtime 1.25.0 and 1.25.1
+
+  - **Behaviour steps** (`@autter/runtime-browser` 1.12.0, ingester 1.22.0): on by default. A step holds route templates, the last control used, time and controls as ranges, and a device class. Turn it off with `captureBehavior: false`.
+  - **Consent**: `consent: "required"` holds usage events until your banner calls `grantConsent()`. Errors are still sent at once.
+  - **Test browsers left out**: Autter's own browsers (`AutterWalk/1.0`, `AutterSyntheticCheck/1.0`) and WebDriver browsers add no sessions, goals or steps. Self-hosted ingesters need 1.22.0, and need it before the SDK.
+  - **Stricter route templates**: a query string or hash is cut, and more segments become `:id`. A silent-failure issue on such a route opens once more as a new issue.
+  - **Next.js consent** (`@autter/runtime-next` 1.13.0, Runtime 1.25.1): import `grantConsent` and `revokeConsent` from `@autter/runtime-next/client`.
+
+  ### In the product walk
+
+  - **Preview first**: set **Where the walk runs** to walk the pull request's preview deployment. The walk says under **How we ran it** when it used the sandbox instead.
+  - **Journeys from real traffic**: the most common paths become journeys, with their share of sessions and how many people stop before the end.
+  - **Devices from real traffic**: every goal runs on desktop and a phone, and on a tablet or laptop with enough traffic. A flow that breaks on a phone reads **Broken on a phone**.
+  - **Simulated users from real visitor groups**: they act like your largest groups. When one gives up where its group does, the goal reads **Gave up**. Nothing broke, and it never fails the check.
+  - **Comparison with production**: the walk replays its steps on production, read-only, to tell what your pull request broke from what is already broken.
+  - **App map**: the **Screens** section marks how many users reach each screen and whether a walk tried it.
+
+  Read [How people use your app](/runtime/how-people-use-your-app), [Product walk](/features/product-walk) and [App map](/features/app-map). To check each feature on your own app, follow [Test the real-users features](/guides/test-real-users-features).
+</Update>
+
 <Update
   label="2026-11-18"
   description="Manage Runtime alert rules, checks and dashboards with Terraform"

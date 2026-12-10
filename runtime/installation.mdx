@@ -44,6 +44,8 @@ existing dependency range proves support. See [Operation logging](/runtime/opera
     </AutterErrorBoundary>
     ```
 
+    The tracker sends a behaviour step on every page change from 1.12.0, on by default. Name goals with `trackGoal("signup_completed")` and hold usage events until a visitor consents with `consent: "required"`. See [How people use your app](/runtime/how-people-use-your-app).
+
     Static site with no backend? Deploy the serverless relay and keep `endpoint: "/api/autter-runtime"` — see [Stack integrations](/runtime/integrations). Direct ingest with a client key is a lossy fallback only.
   </Tab>
   <Tab title="Backend">
@@ -77,6 +79,8 @@ existing dependency range proves support. See [Operation logging](/runtime/opera
     same server entry point and require Node; browser components use
     `@autter/runtime-next/client`. Do not import server logging APIs into edge
     routes or client bundles. See [Next.js operation logging](/runtime/operation-logging#nextjs).
+
+    To hold usage events until a visitor consents, import `grantConsent` and `revokeConsent` from `@autter/runtime-next/client`. This needs `@autter/runtime-next` 1.13.0. See [How people use your app](/runtime/how-people-use-your-app#hold-steps-until-a-visitor-consents).
   </Tab>
 </Tabs>
 

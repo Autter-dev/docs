@@ -1,0 +1,192 @@
+---
+title: "Test the real-users features"
+description: "A checklist to follow on your own app: send behaviour steps, check consent, wait for the first rollup, then see real journeys, devices, preview walks, production comparison and the app map."
+---
+
+Follow these steps in order on your own app. Each step says what to do and what you should see. Steps 1 to 3 take minutes. Step 4 needs a wait of a day or more. Steps 5 to 9 need a repository that is connected to Autter.
+
+<Info>
+  Prefer to have a coding agent do the setup? See [Set up real-users features with a coding agent](/runtime/real-users-agent-setup). The checks below still apply.
+</Info>
+
+## Before you start
+
+You need:
+
+- a browser app that already sends errors to Autter Runtime, through a relay or a client key,
+- a repository connected to Autter, with pull requests,
+- for steps 7 and 8, an owner or admin role, because those settings are for owners and admins.
+
+## 1. Upgrade the SDK and send steps
+
+1. Upgrade `@autter/runtime-browser` to 1.12.0 or later. In a Next.js app, upgrade `@autter/runtime-next` too.
+2. If you run your own ingester, upgrade it to 1.22.0 first. See [Version compatibility](/runtime/compatibility).
+3. Deploy, or run the app locally.
+4. Open the app, open your browser's developer tools, and choose the **Network** tab.
+5. Click through two or three pages, then switch to another tab so the page is hidden.
+
+**You should see** POST requests to your relay (`/api/autter-runtime`, or the route you set as `endpoint`). Open one and look at its payload. It holds `track_event` events named `autter:step`. Each has `from`, `to`, `dwell`, `actions`, `viewport` and `n` in its context. It has no text from the page, no query strings and no ids in the routes.
+
+**If you don't see it:**
+
+- The tracker has not started. Look in the **Console** for one `console.error` that names what to set. A missing `endpoint` or `service` stops it.
+- `captureBehavior` is `false`, or `behaviorSampleRate` is below 1 and your session was left out. Set it to 1 while you test.
+- The router only changes the hash (`/#/orders`). The SDK then sends only the first and the last step.
+- The SDK is older than 1.12.0. Check the version in your lockfile, not the version range.
+- On a self-hosted ingester older than 1.22.0, the steps arrive but are counted as usage events. Upgrade the ingester.
+
+## 2. Check that consent holds and releases
+
+Skip this step if you do not use `consent: "required"`.
+
+1. Set `consent: "required"` in `initAutterBrowser` and connect your banner to `grantConsent()` and `revokeConsent()`. See [Hold steps until a visitor consents](/runtime/how-people-use-your-app#hold-steps-until-a-visitor-consents).
+2. Open the app in a private window, so there is no earlier choice. Keep the **Network** tab open.
+3. Click through two pages **without** touching the banner.
+4. Click **Accept**.
+5. Click through two more pages.
+6. Open a new private window and repeat step 3. This time click **Decline**, then click through more pages.
+
+**You should see:**
+
+- Before you accept, no event named `autter:step`, `goal:…` or any `trackEvent` name leaves the page. Errors still do.
+- After you accept, the held events are sent, and later ones are sent as they happen.
+- After you decline, no more usage events are collected on that page.
+
+**If you don't see it:**
+
+- Events leave before you accept. The page may not pass `consent: "required"` to the same `initAutterBrowser` call that runs. In Next.js, pass it in the component that calls `initAutterBrowser` from `@autter/runtime-next/client`.
+- The import fails in Next.js. `grantConsent` and `revokeConsent` come from `@autter/runtime-next/client` in `@autter/runtime-next` 1.13.0 or later. See [How people use your app](/runtime/how-people-use-your-app#hold-steps-until-a-visitor-consents).
+- Nothing is sent after you accept. A grant lasts for the tab's session. A new tab needs its own call to `grantConsent()`.
+
+## 3. See that a test browser adds no sessions
+
+Autter's own browsers and any WebDriver browser are left out of sessions, goals and steps.
+
+1. Open your browser's developer tools and set a custom user agent that ends with ` AutterWalk/1.0`. In Chrome, use **Network conditions** and clear **Use browser default**.
+2. Reload the app and click through two pages with the **Network** tab open.
+3. Open one of the POST requests to your relay.
+
+**You should see** `"synthetic": true` on the payload, and `autter.synthetic: true` in each event's context. Autter stores no session, goal or step from this browser. It stores errors from it, tagged `autter.synthetic: true`.
+
+Later, when a product walk runs on a pull request, its requests to your app carry `AutterWalk/1.0` in the user agent. They add no sessions.
+
+**If you don't see it:**
+
+- The SDK is older than 1.12.0.
+- You use a relay older than `@autter/runtime-node` 1.20.0. It drops the payload mark but still forwards the mark on each event, so look in the event context.
+- A self-hosted ingester older than 1.22.0 counts the visit as real.
+
+## 4. Wait for the first rollup
+
+Autter adds up each finished UTC day shortly after midnight UTC. The first sums for the days you have sent steps appear after the first UTC midnight following step 1.
+
+Autter does not use journeys, device shares or visitor groups until there is enough data. It needs all of these:
+
+- at least 100 sessions with steps,
+- at least 7 days of data, and
+- steps from at least half of the started browser sessions.
+
+A journey, move or visitor group also needs at least 5 sessions.
+
+Before that, the product walk behaves as it did before you sent steps. That is expected, not a fault.
+
+**If you wait and still see nothing:**
+
+- Sampling, consent and older SDK versions lower the share of sessions that send steps. A share below half counts as too little.
+- **Learn how people use the app** is off. Turn it on at **Settings → Pipeline**, under **Execution stages → Runtime**.
+
+## 5. Find journeys from real traffic
+
+1. Open the repository in Autter and choose the **Journeys** tab.
+2. Look for journeys labelled **From real traffic**.
+
+**You should see** journeys with a line such as "12% of sessions · 40% stop before the end". A journey that ends on a page matching a goal name shows **Ends in goal**. That match is a best guess by name.
+
+**If you don't see it:**
+
+- Step 4 is not done yet. The data is thin.
+- Every common path has only one page. A journey needs at least two different pages.
+- Your own journeys start on the same page and touch the same files. Those are never changed. They show the real share on their own row.
+
+## 6. Open a pull request and read the per-device results
+
+1. Open a pull request that changes a page of your app.
+2. Wait for the product walk. Then read the walk comment and open the pull request's **Walkthrough** tab.
+
+**You should see:**
+
+- A **Devices** column in the comment and a chip per device on the Walkthrough tab. Every goal ran on desktop and on a phone. A tablet or a laptop ran too when at least 5% of your sessions use one.
+- Under **How we ran it**, a line such as "phone and desktop always; tablet has 9% of your traffic".
+- A line "Tried by:" that names the real visitor groups behind each goal, such as "quick phone visitors to /pricing, 34% of sessions".
+
+To see a device result fail, hide the main button of a flow on the phone layout in the pull request. The goal should read **Broken on a phone; works on desktop and laptop**.
+
+To see **Gave up**, hide the main button of a flow behind a menu. A quick group of visitors should give up on it while a patient one still reaches the goal. **Gave up** never fails the check.
+
+**If you don't see it:**
+
+- Step 4 is not done yet. With too little data, the walk runs the usual devices and shows no device results.
+- **Product walk** is off, or **User swarm** is **Off**, in **Settings → Pipeline**. The simulated users do not run.
+- The pull request's review depth does not include the swarm. It runs on standard and deep reviews.
+- **Simulated users from real visitor groups** is off. Then there is no "Tried by" line.
+
+## 7. Walk the preview deployment first
+
+1. Open **Settings → Pipeline**. In the **Product walk** group, set **Where the walk runs** to **The PR's preview deployment first**.
+2. If your host does not send deployments to GitHub, set **Preview address pattern**, for example `https://pr-{pr}.preview.example.com`.
+3. Open a pull request and wait for the walk.
+4. Open the Walkthrough tab and expand **How we ran it**.
+
+**You should see** that the walk ran on the preview of the latest commit. If it could not, the same place says why it used Autter's sandbox.
+
+**If you don't see it:**
+
+- The repository has no preview deployments yet.
+- The preview deployment of the commit failed.
+- The preview's address is private or local, or not `https`.
+- A login stands in front of the preview.
+- The address pattern is not valid. It must start with `https://`, have no port, and keep its last two host parts fixed.
+
+## 8. Compare with production
+
+1. In **Settings → Pipeline**, set **Production address** to your live site, for example `https://app.example.com`. Or add a [journey check](/runtime/synthetic-checks#journey-checks) for it to the repository.
+2. Leave **Compare with production** on, which is the default.
+3. Open a pull request that changes a page, and wait for the walk.
+4. Open the Walkthrough tab and expand **How we ran it**.
+
+**You should see** "Compared with production at app.example.com on desktop and phone." Flows that pass on both builds say nothing. A flow that production has something to say about gets one line, such as "works in production on desktop, so this PR likely caused it".
+
+In your production access logs, the walk's requests carry `AutterSyntheticCheck/1.0`. They are all GET, HEAD or OPTIONS, apart from a sign-in, a session refresh or a GraphQL query.
+
+To compare signed-in flows, store a test account as `TEST_EMAIL` (or `TEST_USER`) and `TEST_PASSWORD` in the repository's **Environment variables** tab, then turn on **Compare signed-in flows with production**.
+
+**If you don't see it:**
+
+- **Compare with production** is off.
+- There is no production address. The walk then has nothing to compare, and **How we ran it** says so.
+- The address is filled in but not usable: it must use `https`, be a public host name, and have no port, query, password or placeholders. The walk does not guess another.
+- The start page of production does not answer.
+- A flow needs a write, needs a signed-in user while the signed-in setting is off, or signs up. It reads "Not compared", with the reason.
+
+## 9. Open the app map's Screens section
+
+1. Open the repository and choose the **Overview** tab.
+2. Find the **Screens** section.
+
+**You should see** each screen with its **Users**, **Walk** and **Issues** marks. After at least one walk and usable traffic data, the button **Reached, not walked** shows the screens real users reach that no walk in the last 30 days tried.
+
+**If you don't see it:**
+
+- There is no data in any of the three sources, so the section is not drawn.
+- The **Users** mark is missing because the daily sums are not there yet. See step 4.
+- The **Walk** mark is missing because no walk has run in the last 30 days.
+- The **Reached, not walked** button is missing. It needs both usable traffic data and at least one walk.
+
+<CardGroup cols={2}>
+  <Card title="How people use your app" icon="users" href="/runtime/how-people-use-your-app">
+    What a step holds and what Autter computes.
+  </Card>
+  <Card title="Product walk" icon="route" href="/features/product-walk">
+    Preview first, devices, visitor groups and production.
+  </Card>
+</CardGroup>

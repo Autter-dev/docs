@@ -1,0 +1,50 @@
+---
+title: "App map: screens and coverage"
+description: "See which screens your users reach, which the product walk has tried, and which have open Runtime issues."
+---
+
+The repository's **Overview** tab draws a map of your app. Its **Screens** section lists each screen with up to three marks. Use it to find the screens real users reach that no recent walk has tried.
+
+## The three marks
+
+| Mark | What it shows |
+| --- | --- |
+| **Users** | How many sessions reach the screen. |
+| **Walk** | Whether a [product walk](/features/product-walk) of a pull request got to the screen in the last 30 days. |
+| **Issues** | Open Runtime issues on the screen, with a link to the one with the most events. |
+
+### Users
+
+The level comes from the daily sums of [behaviour steps](/runtime/how-people-use-your-app). It is relative to your busiest screen:
+
+- **Many**: half of the busiest screen's sessions or more.
+- **Some**: a tenth or more.
+- **Few**: anything less.
+- **Nobody**: no sessions.
+
+If there are no sums yet, or too little data to use, the **Users** mark is not drawn.
+
+### Walk
+
+The mark reads **Walked** or **Not walked**. A screen counts as walked when a step of the walk loaded it, the explorer reached it, or a simulated user ended on it. Point at the mark to see when, and on which pull request. Walks of codebase scans do not count.
+
+### Issues
+
+An issue counts when it is open (active or regressed), not a recommendation, not marked expected, and not from a test environment. Today only browser silent-failure issues (dead click, rage click and rejected form) are matched to a screen. Other issues are not counted here.
+
+## Reached, not walked
+
+The button **Reached, not walked** shows only the screens that real users reach and no recent walk covered. These are the screens to walk next. The button appears when you have both usable traffic data and at least one walk.
+
+## When the section is missing
+
+An organization with no data in any of the three sources sees no **Screens** section. Shared links never show it, because it comes from real user traffic.
+
+<CardGroup cols={2}>
+  <Card title="Product walk" icon="route" href="/features/product-walk">
+    How the walk picks what to try.
+  </Card>
+  <Card title="How people use your app" icon="users" href="/runtime/how-people-use-your-app">
+    Where the Users mark gets its numbers.
+  </Card>
+</CardGroup>

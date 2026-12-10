@@ -302,6 +302,8 @@ the SDK and ingester redact it.
     ```
 
     No backend? See the direct setup and full walkthrough in [Installation](/runtime/installation).
+
+    From `@autter/runtime-browser` 1.12.0 the tracker also sends a behaviour step on every page change, with nothing anyone typed. It needs no code. See [How people use your app](/runtime/how-people-use-your-app) for what a step holds, how to name goals with `trackGoal`, and how to hold steps until a visitor consents.
   </Step>
   <Step title="See your own events">
     `verify` proves the path; it is safe in production because its test event never opens an issue or counts as a request. To see your app's own events locally, trigger an error, wait a few seconds (server errors arrive within 2 s, request counts within 60 s; see [arrival times](/runtime/delivery#when-it-arrives)), then query ClickHouse. In production, inspect existing traffic instead:
