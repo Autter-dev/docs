@@ -44,10 +44,14 @@ You need a server ingest key. See the [quickstart](/runtime/quickstart).
   </Tab>
   <Tab title="Koa">
     ```js
+    const Koa = require("koa");
     const { autterKoaDecoys } = require("@autter/runtime-node");
 
+    const app = new Koa({ proxy: true, maxIpsCount: 1 });
     app.use(autterKoaDecoys()); // before your routes
     ```
+
+    `maxIpsCount` is the number of proxies in front of your app. Always set it with `proxy: true`. Otherwise a visitor can make up their address. If there is no proxy, leave both out.
   </Tab>
   <Tab title="Next.js">
     In `proxy.ts`, or `middleware.ts` before Next.js 16. It runs before your pages, so list any decoy path that your app really serves in `ignore`.
