@@ -200,7 +200,9 @@
               "runtime/automations",
               "runtime/coverage-gaps",
               "runtime/decoys",
-              "runtime/rate-limits"
+              "runtime/rate-limits",
+              "runtime/access-rules",
+              "runtime/injection-protection"
             ]
           },
           {
