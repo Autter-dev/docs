@@ -41,10 +41,14 @@ Rate limits are off until you add them. They only record until you set `respond:
   </Tab>
   <Tab title="Koa">
     ```js
+    const Koa = require("koa");
     const { autterKoaRateLimit } = require("@autter/runtime-node");
 
+    const app = new Koa({ proxy: true, maxIpsCount: 1 });
     app.use(autterKoaRateLimit({ perMinute: 300, paths: { "/api/login": 10 } })); // before your routes
     ```
+
+    `maxIpsCount` is the number of proxies in front of your app. Always set it with `proxy: true`. Otherwise a visitor can make up their address. If there is no proxy, leave both out.
   </Tab>
   <Tab title="Next.js">
     In `proxy.ts`, or `middleware.ts` before Next.js 16.
