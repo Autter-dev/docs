@@ -198,7 +198,9 @@
               "runtime/synthetic-checks",
               "runtime/dashboards",
               "runtime/automations",
-              "runtime/coverage-gaps"
+              "runtime/coverage-gaps",
+              "runtime/decoys",
+              "runtime/rate-limits"
             ]
           },
           {
