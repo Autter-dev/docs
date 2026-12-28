@@ -1,0 +1,200 @@
+---
+title: "Attack detection"
+description: "Get an incident when one visitor, a person, a script or an AI agent, behaves like an attacker in your app. How to add it, how it works, what it records and how to turn it off."
+---
+
+<Note>
+  Attack detection needs `@autter/runtime-node` 1.24.0, `@autter/runtime-edge` 1.9.0 or `@autter/runtime-next` 1.16.0, or later. A self-hosted ingester needs 1.23.0.
+</Note>
+
+Each request an attacker sends can look harmless. What gives them away is all of their requests together: 40 pages that don't exist, then 12 admin routes that refuse them, then one that doesn't.
+
+With attack detection on, each request summary says which visitor sent it. Autter follows each visitor over time and opens an incident when one of them behaves like an attacker.
+
+- It is off until you add it to your app. Updating the SDK never turns it on.
+- It never blocks anyone. To block, see [decoys](/runtime/decoys), [rate limits](/runtime/rate-limits) and [injection protection](/runtime/injection-protection).
+- Your visitors' addresses never leave your app. See [what is recorded](#what-is-recorded).
+
+## Add it to your app
+
+You need a server ingest key. See the [quickstart](/runtime/quickstart).
+
+<Tabs>
+  <Tab title="Express">
+    ```js
+    const { autterRequests } = require("@autter/runtime-node");
+
+    app.set("trust proxy", 1); // the number of proxies in front of your app
+    app.use(autterRequests({ attackDetection: true }));
+    // your routes
+    ```
+
+    If you already call `autterRequests()`, add the option to that call. Don't add a second one.
+  </Tab>
+  <Tab title="Fastify">
+    ```js
+    const { autterFastify } = require("@autter/runtime-node");
+
+    const app = require("fastify")({ trustProxy: "10.0.0.0/8" }); // your proxies' addresses
+    app.register(autterFastify, { attackDetection: true });
+    ```
+  </Tab>
+  <Tab title="Next.js">
+    A `Request` has no address, so say which header your host sets. On Vercel that is `x-real-ip`.
+
+    ```ts
+    import { withRuntimeRequest } from "@autter/runtime-next/server";
+
+    export const POST = withRuntimeRequest(handler, {
+      attackDetection: { clientAddress: (request) => request.headers.get("x-real-ip") },
+    });
+    ```
+
+    Add it to each route handler you want to cover, your sign-in route first. Next.js answers an unknown path before your code runs, so also add [decoys](/runtime/decoys#add-decoys) to notice visitors who look for hidden pages.
+
+    The same option works for other handlers that take a `Request`, such as Hono on Node and Remix.
+  </Tab>
+  <Tab title="Cloudflare Workers">
+    ```ts
+    import { withAutter } from "@autter/runtime-edge";
+
+    export default withAutter(
+      (env) => ({ apiKey: env.AUTTER_RUNTIME_KEY, service: "edge-api", attackDetection: true }),
+      handler,
+    );
+    ```
+
+    Autter reads the visitor's address from Cloudflare itself, so there is nothing else to set.
+  </Tab>
+  <Tab title="Python">
+    Copy `attack_detection.py` and `redact.py` from [`adapters/python`](https://github.com/Autter-dev/autter-runtime/tree/main/adapters/python) into your project. They use the same `OTEL_EXPORTER_OTLP_*` variables as [the rest of the Python setup](/runtime/integrations#python-django-fastapi-flask-celery).
+
+    ```python
+    # FastAPI and Starlette: add it last, so that it sees every request
+    from attack_detection import AttackDetectionASGI
+    app.add_middleware(AttackDetectionASGI)
+
+    # Flask
+    from attack_detection import AttackDetectionWSGI
+    app.wsgi_app = AttackDetectionWSGI(app.wsgi_app)
+
+    # Django, in settings.py
+    MIDDLEWARE = ["attack_detection.AttackDetectionDjango", ...]
+    ```
+  </Tab>
+</Tabs>
+
+Go and other languages have no package for this yet.
+
+Deploy the change, then add a line to your privacy notice. See [what to tell your visitors](#what-to-tell-your-visitors).
+
+If a coding agent set up Autter Runtime for you, ask it: "Add Autter attack detection to this app."
+
+## Make sure your app sees each visitor's address
+
+Behind a proxy, a load balancer or Cloudflare, your app may see the proxy's address for everybody. Autter then can't tell visitors apart. It records no visitor and logs one warning, so nothing is detected.
+
+| Where | Setting |
+| --- | --- |
+| Express | `trust proxy`, with the number of proxies in front of your app |
+| Fastify | `trustProxy`, with your proxies' addresses |
+| FastAPI | `uvicorn --proxy-headers --forwarded-allow-ips` |
+| Flask | werkzeug's `ProxyFix` |
+| Django | `AUTTER_CLIENT_ADDRESS_HEADER=x-real-ip` |
+| Anywhere | The `clientAddress` option, or `client_address` in Python |
+
+<Warning>
+  Use a header that your host always overwrites. A visitor can send any other header, and with it pretend to be somebody else.
+</Warning>
+
+If your app has no proxy in front, set `clientAddress` to the connection's own address. Otherwise a visitor who sends a made-up `X-Forwarded-For` header is not followed.
+
+## How it works
+
+1. **Your app labels each request.** The SDK turns the visitor's address into an ID that can't be read back, and adds it to the request summary.
+2. **Autter counts per visitor.** It counts what each visitor asked for, what was refused and what failed.
+3. **Fixed rules look at the counts every minute.** No AI model decides what is an attack.
+4. **An incident opens.** It has the **attack** badge, a timeline of what the visitor did, and the request IDs to look up in your own access logs.
+
+Every attack incident shows in the app. A serious one also goes to Slack straight away if your organization has Slack alerts on, and to the person on call if you set up an on-call policy.
+
+### What it looks for
+
+| Step | Example |
+| --- | --- |
+| Mapping | Asks for many different paths that don't exist |
+| Testing access | Is refused with 401 or 403 on many different routes |
+| Guessing passwords | Fails to sign in again and again |
+| Causing errors | Sends input that breaks several routes |
+| Setting off a trap | Asks for a [decoy](/runtime/decoys) or tries an [injection](/runtime/injection-protection) |
+| Getting in | Gets an answer from a route that refused them |
+
+One step alone is rarely an attack, so most of them only count together. Guessing passwords counts by itself.
+
+An incident says **Likely AI-driven** when a planted trap was read and understood, or a planted key was used within two minutes. That is a clue and not proof.
+
+### What it misses
+
+- An attacker who goes slowly and stays under every limit.
+- An attacker who uses a new address for each request. Autter notices many failed sign-ins spread over many addresses, but not much more.
+- Someone who signs in with a real stolen password.
+- A route that wrongly answers everybody. Nothing was refused, so nothing stands out.
+- Failed sign-ins that your app answers with 200 or a redirect instead of 400, 401 or 403.
+- Mapping, in Koa, plain `node:http` and handlers that take a `Request`. They can't say whether your app knows a path, so add decoys there.
+
+People who share an address, such as one office, count as one visitor. If an incident turns out to be harmless, close it with **Not an attack**.
+
+## Options
+
+```js
+app.use(autterRequests({
+  attackDetection: {
+    signInPaths: ["/account/pin"], // your own paths that check a password or code
+    allow: ["203.0.113.0/24"],     // your office and your own security scanner
+  },
+}));
+```
+
+| Option | What it does |
+| --- | --- |
+| `signInPaths` | Adds your own sign-in paths. `/login`, `/signin`, `/auth/token`, `/verify-otp` and similar paths are known already. |
+| `allow` | Addresses and ranges to leave out. Nothing is recorded about them. |
+| `clientAddress` | A function that returns the visitor's address, when your framework doesn't know it. |
+
+If one visitor can reach several of your services, give all of them the same `AUTTER_DECOY_SECRET`, 16 characters or more. Without it, each ingest key gives the visitor a different ID.
+
+## Turn it off
+
+There are two ways. Both stop your app from recording visitors.
+
+- **Without a code change:** set `AUTTER_ATTACK_DETECTION=off` in the app's environment and restart it, or redeploy it. On Cloudflare Workers, set it as a variable of the Worker.
+- **For good:** remove `attackDetection` from your code, or the middleware in Python, and deploy.
+
+Request summaries keep working without the visitor's ID. Decoys, rate limits and injection protection have their own switches and stay on.
+
+To leave out only some visitors, such as your office, use `allow`.
+
+What was recorded before you turned it off is not deleted at once. It goes away after the times below.
+
+## What is recorded
+
+These attributes are added to each request summary:
+
+| Attribute | Meaning |
+| --- | --- |
+| `autter.visitor` | The visitor, as a keyed hash of the address |
+| `autter.request.unmatched` | `true` when your app has no route for the path |
+| `autter.request.path` | The path, with IDs replaced, when a catch-all route answered 404 |
+| `autter.request.auth` | `true` for an attempt to sign in |
+
+The address itself never leaves your app. Attack detection also never records cookies, headers, bodies or query strings. The hash is made with your ingest key or `AUTTER_DECOY_SECRET`, so nobody without that key can work out an address from it.
+
+Autter keeps each visitor's counts for 7 days, and request summaries as long as your other logs.
+
+### What to tell your visitors
+
+The hash still singles out one visitor. Treat it as personal data where the law does, and mention it in your privacy notice. You can start from this text:
+
+> To protect our service from attacks, we record a coded form of your IP address with each request you make. Our provider, Autter, uses it to notice visitors who try to break in. Your IP address itself is not shared with Autter for this purpose.
+
+This is a starting point and not legal advice.

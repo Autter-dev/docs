@@ -163,10 +163,20 @@ the SDK and ingester redact it.
       ```js
       const { autterRequests, autterErrorHandler } = require("@autter/runtime-node");
 
-      app.use(autterRequests());       // first: request ids and one summary per request
+      app.set("trust proxy", 1);       // the number of proxies in front of your app
+      app.use(autterRequests({ attackDetection: true })); // first: request ids and one summary per request
       // ... your routes and routers ...
       app.use(autterErrorHandler());   // after your routes, before your own error handlers
       ```
+
+      `attackDetection` tells you when a visitor behaves like an attacker. It
+      needs `@autter/runtime-node` 1.24.0 or later. It records a keyed hash of
+      each visitor's address, never the address, so mention it in your privacy
+      notice. To go without it, leave the option out. See
+      [Attack detection](/runtime/attack-detection).
+
+      Leave out `trust proxy` if visitors reach your app directly, with no
+      proxy or load balancer in front.
 
       With `@autter/runtime-node` 1.10.0 or later, the error behind every
       Express 5xx is recorded with its type, message, stack, route and request
@@ -348,6 +358,7 @@ the SDK and ingester redact it.
 - Confirm the logging SDK release and ingester/platform deployment separately; redeploy the application after upgrading.
 - Declare business outcomes, preserve existing loggers, and check buffered/dropped records and flush failures. Logs are best-effort diagnostics.
 - Check export volume after enabling `retainTracesAboveMs`. The platform rollout does not enable this option in existing applications.
+- If you use [attack detection](/runtime/attack-detection), your app sees each visitor's own address and your privacy notice mentions it.
 - The relay route keeps its built-in per-IP rate limit, or your WAF covers it (`perIpRateLimit: false`).
 - Direct browser ingest: your CSP includes `connect-src https://your-ingester…`, and you accept that ad-blockers may drop some events (the relay avoids this).
 - The ingester's `/healthz` is wired to your load balancer health check.
