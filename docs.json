@@ -199,6 +199,7 @@
               "runtime/dashboards",
               "runtime/automations",
               "runtime/coverage-gaps",
+              "runtime/attack-detection",
               "runtime/decoys",
               "runtime/rate-limits",
               "runtime/access-rules",

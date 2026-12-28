@@ -16,6 +16,8 @@ description: "Configuration reference for the Autter Runtime SDKs and the self-h
 | `AUTTER_DETECT_TEST_ENV` | Python `autter_tracing.py` (Runtime 1.20.0+) | `false` stops `init_tracing()` from reporting `deployment.environment=test` under pytest or `manage.py test`. Same as `init_tracing(detect_test_env=False)`. |
 | `NODE_ENV` | `@autter/runtime-node` | The default `environment`. With neither `environment` nor `NODE_ENV`, the SDK reports `test` under Jest, Vitest or `node --test` (1.16.0+), else `production`. |
 | `AUTTER_COUNT_REQUESTS` | Python `autter_tracing.py` | `true` makes `init_tracing()` count every HTTP request, so error rates are right at any sampling rate; `false` turns counting off. Copies from Autter Runtime 1.18.0 or earlier count only when it is `true`; later copies count unless it is `false`. See [Python request counts](/runtime/integrations#request-counts). |
+| `AUTTER_ATTACK_DETECTION` | `@autter/runtime-node` 1.24.0+, `@autter/runtime-edge` 1.9.0+, `@autter/runtime-next` 1.16.0+, Python `attack_detection.py` | `off` turns [attack detection](/runtime/attack-detection) off without a code change. Restart the app after you set it. It can't turn it on: that takes the `attackDetection` option. |
+| `AUTTER_DECOY_SECRET` | the same packages | The secret for visitor IDs and decoy keys, 16 characters or more. Defaults to the ingest key. Give services that share visitors the same value. |
 
 Frontend equivalents are passed directly to `initAutterBrowser({...})` rather than read from `process.env` (bundlers don't expose server env vars to the browser by default) — for example `import.meta.env.VITE_GIT_SHA` for `release`.
 

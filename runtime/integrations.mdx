@@ -96,13 +96,18 @@ Request ids and error hooks:
 
 ```js
 // Express: request ids first, the error hook after your routes
-app.use(autterRequests());
+app.use(autterRequests({ attackDetection: true }));
 app.use(autterErrorHandler());
 // Fastify
 app.register(autterFastifyErrors);
 // Koa: first
 app.use(autterKoa());
 ```
+
+`attackDetection` tells you when a visitor behaves like an attacker. It is
+optional and needs your proxy setting and a line in your privacy notice. See
+[Attack detection](/runtime/attack-detection) for Express, Fastify, Next.js,
+Cloudflare Workers and Python.
 
 Each hook records a thrown error, with its stack, on the request span and
 leaves the response to the framework. Without one, a thrown error reaches
