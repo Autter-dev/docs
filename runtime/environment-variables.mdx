@@ -18,6 +18,7 @@ description: "Configuration reference for the Autter Runtime SDKs and the self-h
 | `AUTTER_COUNT_REQUESTS` | Python `autter_tracing.py` | `true` makes `init_tracing()` count every HTTP request, so error rates are right at any sampling rate; `false` turns counting off. Copies from Autter Runtime 1.18.0 or earlier count only when it is `true`; later copies count unless it is `false`. See [Python request counts](/runtime/integrations#request-counts). |
 | `AUTTER_ATTACK_DETECTION` | `@autter/runtime-node` 1.24.0+, `@autter/runtime-edge` 1.9.0+, `@autter/runtime-next` 1.16.0+, Python `attack_detection.py` | `off` turns [attack detection](/runtime/attack-detection) off without a code change. Restart the app after you set it. It can't turn it on: that takes the `attackDetection` option. |
 | `AUTTER_DECOY_SECRET` | the same packages | The secret for visitor IDs and decoy keys, 16 characters or more. Defaults to the ingest key. Give services that share visitors the same value. |
+| `AUTTER_DECOY_TRAP` | `@autter/runtime-node` 1.25.0+, `@autter/runtime-edge` 1.10.0+, `@autter/runtime-next` 1.17.0+ | Your organization's own [trap address](/runtime/decoys#send-attackers-to-a-trap), from Runtime setup. `off` turns the trap off and keeps the decoys. Restart the app after you change it. |
 
 Frontend equivalents are passed directly to `initAutterBrowser({...})` rather than read from `process.env` (bundlers don't expose server env vars to the browser by default) — for example `import.meta.env.VITE_GIT_SHA` for `release`.
 
