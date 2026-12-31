@@ -127,14 +127,12 @@ The limits are fixed:
 
 ## Send attackers to a trap
 
-{/* TODO: publish only once the trap is online and the packages with the `trap` setting are released. Then replace "later than" with their version numbers. */}
-
 A trap is a made-up company network on Autter's server, where each clue opens one more made-up system. It costs an attacker time and holds nothing real. It is off until you turn it on.
 
 1. Add decoys to your app, as shown above.
-2. Update to a version later than `@autter/runtime-node` 1.24.0, `@autter/runtime-edge` 1.9.0 or `@autter/runtime-next` 1.16.0.
-3. In your Runtime setup, turn on **Decoy trap**. The switch shows up once your app has sent data.
-4. Copy the address, set it as `AUTTER_DECOY_TRAP` where your app runs, and restart the app.
+2. Update to `@autter/runtime-node` 1.25.0, `@autter/runtime-edge` 1.10.0 or `@autter/runtime-next` 1.17.0, or later.
+3. In your Runtime setup, turn on **Decoy trap**. The switch shows up once your app has sent data. Viewers can't change it.
+4. Copy the address, set it as `AUTTER_DECOY_TRAP` where your app runs, and restart the app. On Cloudflare Workers, add it as a variable or secret of the Worker.
 5. Add the addresses of your own security testers to `allow`. Otherwise they end up in the trap.
 
 Some decoys describe a page in a sentence. A visitor who asks for that page then gets one line of text that says where it has moved. Nobody is redirected. Browsers, addresses in `allow` and requests that a web page caused get your app's own 404.
